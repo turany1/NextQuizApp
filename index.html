@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz App</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Quiz App</h1>
+            <div class="progress-bar">
+                <div id="progress-fill" class="progress-fill"></div>
+            </div>
+            <p id="progress-text" class="progress-text">Question 1 of 5</p>
+        </header>
+
+        <main id="quiz-area">
+            <div id="question-card" class="question-card">
+                <h2 id="question-text" class="question-text"></h2>
+                <div id="answers" class="answers"></div>
+            </div>
+        </main>
+
+        <div id="result-screen" class="result-screen hidden">
+            <h2 id="result-title"></h2>
+            <p id="result-score" class="result-score"></p>
+            <button id="restart-btn" class="btn restart-btn">Play Again</button>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

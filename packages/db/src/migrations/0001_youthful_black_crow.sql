@@ -1,0 +1,2 @@
+ALTER TABLE "quiz_sessions" ADD COLUMN "category" "category";--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "session_category_score_idx" ON "quiz_sessions" USING btree ("category","score","completed_at");
