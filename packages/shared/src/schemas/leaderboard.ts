@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SessionModeSchema } from "./session.js";
 
 export const PaginationInputSchema = z.object({
   limit: z.number().int().min(1).max(50).default(10),
@@ -7,12 +8,15 @@ export const PaginationInputSchema = z.object({
 
 export const LeaderboardInputSchema = PaginationInputSchema.extend({
   category: z.enum(["javascript", "typescript", "css", "html", "general"]).optional(),
+  mode: SessionModeSchema.default("classic"),
 });
 
 export const LeaderboardEntrySchema = z.object({
   rank: z.number(),
   playerName: z.string(),
   score: z.number(),
+  bankPoints: z.number(),
+  mode: SessionModeSchema,
   completedAt: z.string(),
 });
 

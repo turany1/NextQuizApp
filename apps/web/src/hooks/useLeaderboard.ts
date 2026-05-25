@@ -2,16 +2,22 @@
 
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
+import type { SessionMode } from "@modernjs/shared";
 
 export type LeaderboardCategory = "javascript" | "typescript" | "css" | "html" | "general";
 
-export function useLeaderboard(category: LeaderboardCategory | null, pageSize = 10) {
+export function useLeaderboard(
+  category: LeaderboardCategory | null,
+  mode: SessionMode = "classic",
+  pageSize = 10
+) {
   const [offset, setOffset] = useState(0);
 
   const { data, isLoading, isError } = trpc.leaderboard.list.useQuery({
     limit: pageSize,
     offset,
     category: category ?? undefined,
+    mode,
   });
 
   const total = data?.total ?? 0;

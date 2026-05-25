@@ -4,6 +4,8 @@ import { questions, answers, quizSessions, sessionAnswers } from "@modernjs/db";
 import {
   CreateSessionInputSchema,
   SubmitAnswerInputSchema,
+  WAGER_BASE_POINTS,
+  WAGER_STARTING_BANK,
 } from "@modernjs/shared";
 import { router, publicProcedure } from "../trpc.js";
 
@@ -15,7 +17,7 @@ function getLabel(pct: number): "Excellent!" | "Good effort!" | "Keep practicing
 
 export const sessionsRouter = router({
   create: publicProcedure.input(CreateSessionInputSchema).mutation(async ({ ctx, input }) => {
-    const { playerName, category, difficulty, questionCount } = input;
+    const { playerName, category, difficulty, questionCount, mode } = input;
 
     const conditions = [];
     if (category) conditions.push(eq(questions.category, category));
@@ -28,17 +30,23 @@ export const sessionsRouter = router({
 
     const shuffled = allQuestions.sort(() => Math.random() - 0.5).slice(0, questionCount);
 
+    const startingBank = mode === "wager" ? WAGER_STARTING_BANK : 0;
+
     const [session] = await ctx.db
       .insert(quizSessions)
       .values({
         playerName: playerName ?? null,
         category: category ?? null,
+        mode,
+        bankPoints: startingBank,
         totalQuestions: shuffled.length,
       })
       .returning();
 
     return {
       sessionId: session.id,
+      mode: session.mode,
+      bankPoints: session.bankPoints,
       questions: shuffled.map((q) => ({
         id: q.id,
         text: q.text,
@@ -63,7 +71,7 @@ export const sessionsRouter = router({
   submitAnswer: publicProcedure
     .input(SubmitAnswerInputSchema)
     .mutation(async ({ ctx, input }) => {
-      const { sessionId, questionId, answerId } = input;
+      const { sessionId, questionId, answerId, wager } = input;
 
       const session = await ctx.db.query.quizSessions.findFirst({
         where: eq(quizSessions.id, sessionId),
@@ -82,11 +90,22 @@ export const sessionsRouter = router({
         where: and(eq(answers.questionId, questionId), eq(answers.isCorrect, true)),
       });
 
+      const isWagerMode = session.mode === "wager";
+      const effectiveWager = isWagerMode ? (wager ?? 1) : null;
+      const pointsDelta = isWagerMode
+        ? (isCorrect ? 1 : -1) * WAGER_BASE_POINTS * (effectiveWager ?? 1)
+        : null;
+      const newBankPoints = isWagerMode
+        ? Math.max(0, session.bankPoints + (pointsDelta ?? 0))
+        : session.bankPoints;
+
       await ctx.db.insert(sessionAnswers).values({
         sessionId,
         questionId,
         answerId,
         isCorrect,
+        wager: effectiveWager,
+        pointsDelta,
       });
 
       const newCorrectCount = session.correctCount + (isCorrect ? 1 : 0);
@@ -97,20 +116,21 @@ export const sessionsRouter = router({
       const isComplete = questionsAnswered >= session.totalQuestions;
 
       if (isComplete) {
-        const score = (newCorrectCount / session.totalQuestions) * 100;
+        const scorePct = (newCorrectCount / session.totalQuestions) * 100;
         await ctx.db
           .update(quizSessions)
           .set({
             correctCount: newCorrectCount,
+            bankPoints: newBankPoints,
             status: "completed",
-            score: score.toFixed(2),
+            score: scorePct.toFixed(2),
             completedAt: new Date(),
           })
           .where(eq(quizSessions.id, sessionId));
       } else {
         await ctx.db
           .update(quizSessions)
-          .set({ correctCount: newCorrectCount })
+          .set({ correctCount: newCorrectCount, bankPoints: newBankPoints })
           .where(eq(quizSessions.id, sessionId));
       }
 
@@ -120,6 +140,8 @@ export const sessionsRouter = router({
         currentScore: newCorrectCount,
         questionsAnswered,
         isComplete,
+        pointsDelta,
+        bankPoints: newBankPoints,
       };
     }),
 
@@ -153,6 +175,8 @@ export const sessionsRouter = router({
           selectedAnswer: selectedAnswer.text,
           correctAnswer: correctAnswer.text,
           isCorrect: sa.isCorrect,
+          wager: sa.wager,
+          pointsDelta: sa.pointsDelta,
         };
       });
 
@@ -160,9 +184,11 @@ export const sessionsRouter = router({
       return {
         sessionId: session.id,
         playerName: session.playerName,
+        mode: session.mode,
         score,
         correctCount: session.correctCount,
         totalQuestions: session.totalQuestions,
+        bankPoints: session.bankPoints,
         label: getLabel(score),
         completedAt: session.completedAt!.toISOString(),
         answers: answerDetails,

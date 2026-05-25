@@ -8,9 +8,12 @@ import { Card } from "@/components/atoms/Card/Card";
 import { Typography } from "@/components/atoms/Typography/Typography";
 import { Badge } from "@/components/atoms/Badge/Badge";
 import { Button } from "@/components/atoms/Button/Button";
+import { Icon } from "@/components/atoms/Icon/Icon";
 import { InputField } from "@/components/molecules/InputField/InputField";
 import { Spinner } from "@/components/atoms/Spinner/Spinner";
 import { trpc } from "@/lib/trpc";
+import { cn } from "@/lib/utils";
+import type { SessionMode } from "@modernjs/shared";
 
 type Category = "javascript" | "typescript" | "css" | "html" | "general";
 
@@ -37,14 +40,19 @@ export function HomeView() {
 
   const [pickedCategory, setPickedCategory] = useState<Category | null>(null);
   const [playerName, setPlayerName] = useState("");
+  const [mode, setMode] = useState<SessionMode>("classic");
 
   async function handleStart() {
     if (!pickedCategory) return;
     const result = await createSession.mutateAsync({
       playerName: playerName.trim() || undefined,
       category: pickedCategory,
+      mode,
     });
-    sessionStorage.setItem(`quiz_questions_${result.sessionId}`, JSON.stringify(result.questions));
+    sessionStorage.setItem(
+      `quiz_questions_${result.sessionId}`,
+      JSON.stringify({ questions: result.questions, mode: result.mode, bankPoints: result.bankPoints })
+    );
     router.push(`/quiz?session=${result.sessionId}`);
   }
 
@@ -100,6 +108,7 @@ export function HomeView() {
                         fullWidth
                         onClick={() => {
                           setPlayerName("");
+                          setMode("classic");
                           setPickedCategory(category);
                         }}
                       >
@@ -118,6 +127,8 @@ export function HomeView() {
         open={pickedCategory !== null}
         category={pickedCategory}
         playerName={playerName}
+        mode={mode}
+        onModeChange={setMode}
         onNameChange={setPlayerName}
         onClose={closeModal}
         onConfirm={handleStart}
@@ -131,6 +142,8 @@ interface StartQuizModalProps {
   open: boolean;
   category: Category | null;
   playerName: string;
+  mode: SessionMode;
+  onModeChange: (m: SessionMode) => void;
   onNameChange: (v: string) => void;
   onClose: () => void;
   onConfirm: () => void;
@@ -141,6 +154,8 @@ function StartQuizModal({
   open,
   category,
   playerName,
+  mode,
+  onModeChange,
   onNameChange,
   onClose,
   onConfirm,
@@ -185,6 +200,8 @@ function StartQuizModal({
                   </Typography.Text>
                 </div>
 
+                <ModePicker mode={mode} onChange={onModeChange} disabled={loading} />
+
                 <InputField
                   label="Your Name (optional)"
                   name="playerName"
@@ -208,5 +225,66 @@ function StartQuizModal({
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+interface ModePickerProps {
+  mode: SessionMode;
+  onChange: (m: SessionMode) => void;
+  disabled?: boolean;
+}
+
+const modeOptions: { value: SessionMode; label: string; description: string; icon: "trophy" | "refresh" }[] = [
+  {
+    value: "classic",
+    label: "Classic",
+    description: "One point per correct answer.",
+    icon: "refresh",
+  },
+  {
+    value: "wager",
+    label: "Confidence Wager",
+    description: "Bet 1×, 2× or 3× your confidence each question.",
+    icon: "trophy",
+  },
+];
+
+function ModePicker({ mode, onChange, disabled }: ModePickerProps) {
+  return (
+    <div className="flex flex-col gap-2">
+      <Typography.Text size="sm" weight="semibold">
+        Game Mode
+      </Typography.Text>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {modeOptions.map((opt) => {
+          const active = opt.value === mode;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              disabled={disabled}
+              onClick={() => onChange(opt.value)}
+              className={cn(
+                "flex flex-col gap-1 rounded-lg border p-3 text-left transition-colors",
+                "disabled:cursor-not-allowed disabled:opacity-50",
+                active
+                  ? "border-primary bg-primary/10"
+                  : "border-surface-light hover:border-primary/60"
+              )}
+            >
+              <div className="flex items-center gap-2">
+                <Icon name={opt.icon} size={14} className={active ? "text-primary" : "text-muted"} />
+                <Typography.Text size="sm" weight="semibold">
+                  {opt.label}
+                </Typography.Text>
+              </div>
+              <Typography.Text size="xs" color="muted">
+                {opt.description}
+              </Typography.Text>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }

@@ -1,0 +1,1 @@
+export { BankBadge } from "./BankBadge";

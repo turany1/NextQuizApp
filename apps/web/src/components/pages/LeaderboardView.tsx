@@ -8,6 +8,7 @@ import { Button } from "@/components/atoms/Button/Button";
 import { useLeaderboard, type LeaderboardCategory } from "@/hooks/useLeaderboard";
 import { Card } from "@/components/atoms/Card/Card";
 import { cn } from "@/lib/utils";
+import type { SessionMode } from "@modernjs/shared";
 
 const tabs: { value: LeaderboardCategory; label: string }[] = [
   { value: "javascript", label: "JavaScript" },
@@ -17,16 +18,30 @@ const tabs: { value: LeaderboardCategory; label: string }[] = [
   { value: "general", label: "General Web" },
 ];
 
+const modeTabs: { value: SessionMode; label: string; sub: string }[] = [
+  { value: "classic", label: "Classic", sub: "ranked by accuracy" },
+  { value: "wager", label: "Wager", sub: "ranked by final bank" },
+];
+
 export function LeaderboardView() {
   const [category, setCategory] = useState<LeaderboardCategory>("javascript");
+  const [mode, setMode] = useState<SessionMode>("classic");
   const { entries, isLoading, totalPages, currentPage, nextPage, prevPage, resetPage, hasNext, hasPrev } =
-    useLeaderboard(category);
+    useLeaderboard(category, mode);
 
   function pickCategory(c: LeaderboardCategory) {
     if (c === category) return;
     setCategory(c);
     resetPage();
   }
+
+  function pickMode(m: SessionMode) {
+    if (m === mode) return;
+    setMode(m);
+    resetPage();
+  }
+
+  const activeMode = modeTabs.find((t) => t.value === mode)!;
 
   return (
     <div className="min-h-screen bg-background">
@@ -42,6 +57,34 @@ export function LeaderboardView() {
                 Page {currentPage} of {totalPages}
               </Typography.Text>
             )}
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="Game mode"
+            className="flex gap-2 rounded-lg border border-surface-light bg-surface/60 p-1"
+          >
+            {modeTabs.map((t) => {
+              const active = t.value === mode;
+              return (
+                <button
+                  key={t.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => pickMode(t.value)}
+                  className={cn(
+                    "flex-1 rounded-md px-3 py-2 text-sm font-medium transition-colors text-left",
+                    active
+                      ? "bg-primary/15 text-foreground border border-primary/40"
+                      : "border border-transparent text-muted hover:text-foreground"
+                  )}
+                >
+                  <div className="font-semibold">{t.label}</div>
+                  <div className="text-xs opacity-80">{t.sub}</div>
+                </button>
+              );
+            })}
           </div>
 
           <div
@@ -72,7 +115,7 @@ export function LeaderboardView() {
           </div>
 
           <Card>
-            <LeaderboardTable entries={entries} isLoading={isLoading} />
+            <LeaderboardTable entries={entries} isLoading={isLoading} emptyHint={activeMode.label} />
           </Card>
 
           {totalPages > 1 && (
