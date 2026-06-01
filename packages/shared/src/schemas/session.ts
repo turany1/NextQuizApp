@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { QuestionDtoSchema } from "./question.js";
+import { CategorySlugSchema, QuestionDtoSchema } from "./question.js";
 
 export const SessionModeSchema = z.enum(["classic", "wager"]);
 export type SessionMode = z.infer<typeof SessionModeSchema>;
@@ -12,7 +12,7 @@ export const WAGER_STARTING_BANK = 100;
 
 export const CreateSessionInputSchema = z.object({
   playerName: z.string().max(100).optional(),
-  category: z.enum(["javascript", "typescript", "css", "html", "general"]).optional(),
+  category: CategorySlugSchema.optional(),
   difficulty: z.enum(["easy", "medium", "hard"]).optional(),
   questionCount: z.number().int().min(1).max(20).default(5),
   mode: SessionModeSchema.default("classic"),

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import type { SessionMode } from "@modernjs/shared";
 
-export type LeaderboardCategory = "javascript" | "typescript" | "css" | "html" | "general";
+export type LeaderboardCategory = string;
 
 export function useLeaderboard(
   category: LeaderboardCategory | null,

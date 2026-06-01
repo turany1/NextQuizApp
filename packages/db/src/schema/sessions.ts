@@ -1,6 +1,6 @@
-import { pgTable, uuid, varchar, timestamp, smallint, integer, boolean, pgEnum, numeric, index } from "drizzle-orm/pg-core";
+import { pgTable, uuid, varchar, text, timestamp, smallint, integer, boolean, pgEnum, numeric, index } from "drizzle-orm/pg-core";
 import { users } from "./users";
-import { questions, categoryEnum } from "./questions";
+import { questions } from "./questions";
 import { answers } from "./questions";
 
 export const sessionStatusEnum = pgEnum("session_status", [
@@ -17,7 +17,7 @@ export const quizSessions = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
     playerName: varchar("player_name", { length: 100 }),
-    category: categoryEnum("category"),
+    category: text("category"),
     mode: sessionModeEnum("mode").notNull().default("classic"),
     status: sessionStatusEnum("status").notNull().default("in_progress"),
     totalQuestions: smallint("total_questions").notNull(),

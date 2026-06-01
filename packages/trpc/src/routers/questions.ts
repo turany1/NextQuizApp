@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { and, count, eq } from "drizzle-orm";
 import { questions, answers } from "@modernjs/db";
-import { ListQuestionsInputSchema } from "@modernjs/shared";
+import { CreateQuestionsBatchInputSchema, ListQuestionsInputSchema } from "@modernjs/shared";
 import { router, publicProcedure } from "../trpc.js";
 
 export const questionsRouter = router({
@@ -49,6 +49,38 @@ export const questionsRouter = router({
       .map((r) => ({ category: r.category, count: Number(r.count) }))
       .sort((a, b) => a.category.localeCompare(b.category));
   }),
+
+  createBatch: publicProcedure
+    .input(CreateQuestionsBatchInputSchema)
+    .mutation(async ({ ctx, input }) => {
+      const insertedIds: string[] = [];
+
+      await ctx.db.transaction(async (tx) => {
+        for (const q of input.questions) {
+          const [row] = await tx
+            .insert(questions)
+            .values({
+              text: q.text,
+              category: q.category,
+              difficulty: q.difficulty,
+            })
+            .returning({ id: questions.id });
+
+          await tx.insert(answers).values(
+            q.answers.map((text, i) => ({
+              questionId: row.id,
+              text,
+              isCorrect: i === q.correctIndex,
+              order: i,
+            }))
+          );
+
+          insertedIds.push(row.id);
+        }
+      });
+
+      return { insertedCount: insertedIds.length, ids: insertedIds };
+    }),
 
   byId: publicProcedure.input(z.object({ id: z.string().uuid() })).query(async ({ ctx, input }) => {
     const question = await ctx.db.query.questions.findFirst({

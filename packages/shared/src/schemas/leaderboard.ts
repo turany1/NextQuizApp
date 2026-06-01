@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CategorySlugSchema } from "./question.js";
 import { SessionModeSchema } from "./session.js";
 
 export const PaginationInputSchema = z.object({
@@ -7,7 +8,7 @@ export const PaginationInputSchema = z.object({
 });
 
 export const LeaderboardInputSchema = PaginationInputSchema.extend({
-  category: z.enum(["javascript", "typescript", "css", "html", "general"]).optional(),
+  category: CategorySlugSchema.optional(),
   mode: SessionModeSchema.default("classic"),
 });
 

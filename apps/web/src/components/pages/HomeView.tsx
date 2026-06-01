@@ -15,9 +15,9 @@ import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import type { SessionMode } from "@modernjs/shared";
 
-type Category = "javascript" | "typescript" | "css" | "html" | "general";
+type Category = string;
 
-const categoryLabels: Record<Category, string> = {
+const builtInLabels: Record<string, string> = {
   javascript: "JavaScript",
   typescript: "TypeScript",
   css: "CSS",
@@ -25,13 +25,26 @@ const categoryLabels: Record<Category, string> = {
   general: "General Web",
 };
 
-const categoryBlurbs: Record<Category, string> = {
+const builtInBlurbs: Record<string, string> = {
   javascript: "Core language, types, and async fundamentals.",
   typescript: "Static types, utility types, and inference.",
   css: "Layout, selectors, and modern features.",
   html: "Semantic markup and form basics.",
   general: "HTTP, browsers, and the web platform.",
 };
+
+function categoryLabel(slug: string): string {
+  if (builtInLabels[slug]) return builtInLabels[slug];
+  return slug
+    .split("-")
+    .filter(Boolean)
+    .map((w) => w[0].toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
+function categoryBlurb(slug: string): string {
+  return builtInBlurbs[slug] ?? "Custom quiz category.";
+}
 
 export function HomeView() {
   const router = useRouter();
@@ -75,9 +88,14 @@ export function HomeView() {
                 Pick a topic to test your knowledge.
               </Typography.Text>
             </div>
-            <Button variant="outline" size="md" onClick={() => router.push("/leaderboard")}>
-              Leaderboard
-            </Button>
+            <div className="flex gap-2">
+              <Button variant="outline" size="md" onClick={() => router.push("/create")}>
+                Create Quiz
+              </Button>
+              <Button variant="outline" size="md" onClick={() => router.push("/leaderboard")}>
+                Leaderboard
+              </Button>
+            </div>
           </div>
 
           {isLoading ? (
@@ -87,20 +105,20 @@ export function HomeView() {
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {categories?.map((c) => {
-                const category = c.category as Category;
+                const category = c.category;
                 return (
                   <Card key={category} variant="elevated">
                     <div className="flex h-full flex-col gap-4">
                       <div className="flex items-start justify-between gap-2">
                         <Typography.Heading as="h2" size="md">
-                          {categoryLabels[category]}
+                          {categoryLabel(category)}
                         </Typography.Heading>
                         <Badge variant="outline" size="sm">
                           {c.count} {c.count === 1 ? "question" : "questions"}
                         </Badge>
                       </div>
                       <Typography.Text size="sm" color="muted" className="flex-1">
-                        {categoryBlurbs[category]}
+                        {categoryBlurb(category)}
                       </Typography.Text>
                       <Button
                         variant="primary"
@@ -193,7 +211,7 @@ function StartQuizModal({
               <div className="flex flex-col gap-5">
                 <div>
                   <Typography.Heading as="h2" size="md" className="mb-1">
-                    Start {categoryLabels[category]} Quiz
+                    Start {categoryLabel(category)} Quiz
                   </Typography.Heading>
                   <Typography.Text size="sm" color="muted">
                     Enter your name to appear on the leaderboard, or leave blank to play anonymously.
